@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DrowsyGuard</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0e1a;
+      --surface: #111827;
+      --surface2: #1a2235;
+      --border: rgba(255,255,255,0.08);
+      --accent: #3b82f6;
+      --accent-glow: rgba(59,130,246,0.3);
+      --danger: #ef4444;
+      --danger-glow: rgba(239,68,68,0.35);
+      --warning: #f59e0b;
+      --success: #10b981;
+      --text: #f1f5f9;
+      --muted: #64748b;
+      --card-r: 14px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── TOP NAV ── */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      position: sticky; top: 0; z-index: 100;
+    }
+    .logo { font-size: 18px; font-weight: 700; letter-spacing: -0.5px; }
+    .logo span { color: var(--accent); }
+    .status-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--muted); display: inline-block;
+      margin-right: 6px; transition: background 0.3s;
+    }
+    .status-dot.connected { background: var(--success); box-shadow: 0 0 6px var(--success); }
+    .status-dot.alarming { background: var(--danger); animation: blink 0.5s infinite; }
+    #conn-label { font-size: 13px; color: var(--muted); }
+
+    /* ── HOME PAGE ── */
+    #page-home {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 24px; padding: 40px 24px;
+    }
+    .home-title { font-size: 32px; font-weight: 800; text-align: center; line-height: 1.2; }
+    .home-title span { color: var(--accent); }
+    .home-sub { color: var(--muted); text-align: center; font-size: 15px; max-width: 320px; }
+    .home-btns { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 320px; }
+    .btn-home {
+      padding: 18px; border-radius: var(--card-r); border: none;
+      font-size: 16px; font-weight: 600; cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s;
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+    }
+    .btn-home:active { transform: scale(0.97); }
+    .btn-monitor { background: var(--accent); color: #fff; box-shadow: 0 4px 20px var(--accent-glow); }
+    .btn-reports { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+
+    /* ── PAGES ── */
+    .page { display: none; flex: 1; flex-direction: column; padding: 20px; gap: 16px; overflow-y: auto; }
+    .page.active { display: flex; }
+
+    .back-btn {
+      background: none; border: none; color: var(--muted);
+      font-size: 14px; cursor: pointer; display: flex; align-items: center; gap: 6px;
+      padding: 0; margin-bottom: 4px; width: fit-content;
+    }
+    .back-btn:hover { color: var(--text); }
+
+    .page-title { font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+
+    /* ── CARDS ── */
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--card-r); padding: 18px;
+    }
+    .card-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 6px; }
+    .card-value { font-size: 28px; font-weight: 700; }
+    .card-sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
+
+    /* ── MONITOR GRID ── */
+    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+    /* ── EYE STATUS ── */
+    .eye-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--card-r); padding: 24px;
+      display: flex; flex-direction: column; align-items: center; gap: 12px;
+      transition: border-color 0.3s, box-shadow 0.3s;
+    }
+    .eye-card.open { border-color: var(--success); box-shadow: 0 0 20px rgba(16,185,129,0.15); }
+    .eye-card.closed { border-color: var(--warning); box-shadow: 0 0 20px rgba(245,158,11,0.15); }
+    .eye-card.danger { border-color: var(--danger); box-shadow: 0 0 30px var(--danger-glow); }
+    .eye-icon { font-size: 48px; line-height: 1; }
+    .eye-status-text { font-size: 18px; font-weight: 700; }
+    .eye-timer { font-size: 13px; color: var(--muted); }
+
+    /* ── LEVEL INDICATOR ── */
+    .level-bar {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--card-r); padding: 16px;
+    }
+    .level-steps { display: flex; gap: 8px; margin-top: 10px; }
+    .level-step {
+      flex: 1; height: 8px; border-radius: 99px;
+      background: var(--surface2); transition: background 0.3s;
+    }
+    .level-step.l1 { background: var(--warning); box-shadow: 0 0 8px rgba(245,158,11,0.4); }
+    .level-step.l2 { background: var(--danger); box-shadow: 0 0 8px rgba(239,68,68,0.5); }
+
+    /* ── ALARM PANEL ── */
+    .alarm-panel {
+      background: rgba(239,68,68,0.1); border: 1px solid var(--danger);
+      border-radius: var(--card-r); padding: 20px;
+      display: none; flex-direction: column; align-items: center; gap: 14px;
+      animation: pulse-border 1s infinite;
+    }
+    .alarm-panel.active { display: flex; }
+    .alarm-title { font-size: 20px; font-weight: 800; color: var(--danger); text-align: center; }
+    .alarm-sub { font-size: 13px; color: var(--muted); text-align: center; }
+    .btn-dismiss {
+      background: var(--danger); color: #fff; border: none;
+      padding: 14px 32px; border-radius: 99px; font-size: 16px; font-weight: 700;
+      cursor: pointer; transition: transform 0.15s, box-shadow 0.15s;
+      box-shadow: 0 4px 20px var(--danger-glow);
+    }
+    .btn-dismiss:active { transform: scale(0.96); }
+
+    /* ── BLUETOOTH CARD ── */
+    .bt-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--card-r); padding: 18px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .bt-info { flex: 1; }
+    .bt-name { font-size: 15px; font-weight: 600; }
+    .bt-status { font-size: 13px; color: var(--muted); margin-top: 2px; }
+    .btn-bt {
+      background: var(--accent); color: #fff; border: none;
+      padding: 10px 18px; border-radius: 8px; font-size: 14px; font-weight: 600;
+      cursor: pointer; white-space: nowrap; transition: opacity 0.2s;
+    }
+    .btn-bt:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-bt.disconnect { background: var(--surface2); border: 1px solid var(--border); color: var(--text); }
+
+    /* ── LOG ── */
+    .log-box {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--card-r); padding: 12px;
+      font-family: monospace; font-size: 12px; color: var(--muted);
+      height: 100px; overflow-y: auto; display: flex; flex-direction: column-reverse;
+    }
+    .log-entry { padding: 2px 0; border-bottom: 1px solid var(--border); }
+    .log-entry.alert { color: var(--danger); }
+    .log-entry.warn { color: var(--warning); }
+    .log-entry.ok { color: var(--success); }
+
+    /* ── REPORTS ── */
+    .reports-summary { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+    .summary-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--card-r); padding: 14px; text-align: center;
+    }
+    .summary-val { font-size: 22px; font-weight: 700; }
+    .summary-lbl { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .timeline { display: flex; flex-direction: column; gap: 10px; }
+    .timeline-item {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--card-r); padding: 14px;
+      display: flex; align-items: flex-start; gap: 14px;
+    }
+    .tl-dot {
+      width: 10px; height: 10px; border-radius: 50%; margin-top: 4px; flex-shrink: 0;
+    }
+    .tl-dot.l1 { background: var(--warning); }
+    .tl-dot.l2 { background: var(--danger); }
+    .tl-content { flex: 1; }
+    .tl-title { font-size: 14px; font-weight: 600; }
+    .tl-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .tl-badge {
+      font-size: 11px; padding: 3px 8px; border-radius: 99px; font-weight: 600;
+    }
+    .tl-badge.l1 { background: rgba(245,158,11,0.15); color: var(--warning); }
+    .tl-badge.l2 { background: rgba(239,68,68,0.15); color: var(--danger); }
+
+    .empty-state {
+      text-align: center; padding: 40px 20px; color: var(--muted); font-size: 14px;
+    }
+    .empty-icon { font-size: 40px; margin-bottom: 12px; }
+
+    .section-title { font-size: 14px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+
+    /* ── ANIMATIONS ── */
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+    @keyframes pulse-border {
+      0%,100% { box-shadow: 0 0 0 0 var(--danger-glow); }
+      50% { box-shadow: 0 0 0 8px transparent; }
+    }
+    @keyframes alarm-shake {
+      0%,100%{transform:translateX(0)} 20%{transform:translateX(-4px)} 60%{transform:translateX(4px)}
+    }
+    .shaking { animation: alarm-shake 0.4s infinite; }
+
+    /* BT not supported warning */
+    .bt-warning {
+      background: rgba(245,158,11,0.1); border: 1px solid var(--warning);
+      border-radius: var(--card-r); padding: 14px; font-size: 13px; color: var(--warning);
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Drowsy<span>Guard</span></div>
+  <div style="display:flex;align-items:center;gap:6px">
+    <span class="status-dot" id="status-dot"></span>
+    <span id="conn-label">Not connected</span>
+  </div>
+</header>
+
+<!-- HOME PAGE -->
+<div id="page-home" class="active">
+  <div class="home-title">Driver<br><span>Drowsiness</span><br>Monitor</div>
+  <div class="home-sub">Real-time eye tracking via Bluetooth. Alerts you before microsleep becomes dangerous.</div>
+  <div class="home-btns">
+    <button class="btn-home btn-monitor" onclick="showPage('monitor')">
+      👁 Monitor
+    </button>
+    <button class="btn-home btn-reports" onclick="showPage('reports')">
+      📊 Reports
+    </button>
+  </div>
+</div>
+
+<!-- MONITOR PAGE -->
+<div id="page-monitor" class="page">
+  <button class="back-btn" onclick="showPage('home')">← Back</button>
+  <div class="page-title">Monitor</div>
+
+  <!-- Bluetooth connect -->
+  <div class="bt-card">
+    <div class="bt-info">
+      <div class="bt-name">ESP32 — DrowsinessDetector</div>
+      <div class="bt-status" id="bt-status-text">Not connected</div>
+    </div>
+    <button class="btn-bt" id="btn-connect" onclick="toggleBluetooth()">Connect</button>
+  </div>
+
+  <div class="bt-warning" id="bt-warning">
+    ⚠️ Web Bluetooth requires Chrome on Android or desktop. Not supported on iOS Safari.
+  </div>
+
+  <!-- Alarm panel -->
+  <div class="alarm-panel" id="alarm-panel">
+    <div class="alarm-title shaking">🚨 EMERGENCY ALERT</div>
+    <div class="alarm-sub">Microsleep detected — driver is unresponsive for 10+ seconds</div>
+    <button class="btn-dismiss" onclick="dismissAlarm()">I'M AWAKE — STOP ALARM</button>
+  </div>
+
+  <!-- Eye status -->
+  <div class="eye-card" id="eye-card">
+    <div class="eye-icon" id="eye-icon">👁</div>
+    <div class="eye-status-text" id="eye-status-text">Waiting for data...</div>
+    <div class="eye-timer" id="eye-timer">—</div>
+  </div>
+
+  <!-- Alert level -->
+  <div class="level-bar">
+    <div class="card-label">Alert level</div>
+    <div id="level-text" style="font-size:14px;color:var(--muted);margin-top:4px">Normal</div>
+    <div class="level-steps">
+      <div class="level-step" id="ls0"></div>
+      <div class="level-step" id="ls1"></div>
+      <div class="level-step" id="ls2"></div>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-grid">
+    <div class="card">
+      <div class="card-label">Blinks / min</div>
+      <div class="card-value" id="stat-bpm">—</div>
+      <div class="card-sub">Normal: 15–20</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Total blinks</div>
+      <div class="card-value" id="stat-total">0</div>
+      <div class="card-sub">This session</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Microleeps</div>
+      <div class="card-value" id="stat-ms">0</div>
+      <div class="card-sub">This session</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Session time</div>
+      <div class="card-value" id="stat-time">00:00</div>
+      <div class="card-sub">Active</div>
+    </div>
+  </div>
+
+  <!-- Live log -->
+  <div class="section-title">Live log</div>
+  <div class="log-box" id="log-box">
+    <div class="log-entry">Waiting for connection...</div>
+  </div>
+</div>
+
+<!-- REPORTS PAGE -->
+<div id="page-reports" class="page">
+  <button class="back-btn" onclick="showPage('home')">← Back</button>
+  <div class="page-title">Reports</div>
+
+  <!-- Summary -->
+  <div class="reports-summary">
+    <div class="summary-card">
+      <div class="summary-val" id="r-total-ms">0</div>
+      <div class="summary-lbl">Total microleeps</div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-val" id="r-avg-dur">—</div>
+      <div class="summary-lbl">Avg duration</div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-val" id="r-total-sleep">0s</div>
+      <div class="summary-lbl">Total sleep time</div>
+    </div>
+  </div>
+
+  <!-- Timeline -->
+  <div class="section-title">Microsleep timeline</div>
+  <div class="timeline" id="timeline">
+    <div class="empty-state">
+      <div class="empty-icon">😴</div>
+      No microleeps recorded yet.<br>Stay alert out there.
+    </div>
+  </div>
+
+  <button onclick="clearReports()" style="background:none;border:1px solid var(--border);color:var(--muted);padding:10px;border-radius:8px;font-size:13px;cursor:pointer;margin-top:8px">
+    Clear all reports
+  </button>
+</div>
+
+<!-- ALARM AUDIO -->
+<audio id="alarm-audio" loop>
+  <source src="data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAA..." type="audio/wav">
+</audio>
+
+<script>
+// ── STATE ──────────────────────────────────────────
+let bluetoothDevice = null;
+let btCharacteristic = null;
+let isConnected = false;
+let isAlarming = false;
+let sessionStart = Date.now();
+let eyeClosedStart = null;
+let eyeTimerInterval = null;
+let sessionTimerInterval = null;
+let db = loadDB();
+
+// Alarm using AudioContext (works without a file)
+let audioCtx = null;
+let alarmNodes = [];
+
+// ── DB ─────────────────────────────────────────────
+function loadDB() {
+  try {
+    return JSON.parse(localStorage.getItem('drowsy_db') || '{"events":[]}');
+  } catch { return { events: [] }; }
+}
+function saveDB() {
+  localStorage.setItem('drowsy_db', JSON.stringify(db));
+}
+function addEvent(type, durationMs, level) {
+  const ev = {
+    id: Date.now(),
+    time: new Date().toISOString(),
+    durationMs,
+    level,
+    type
+  };
+  db.events.unshift(ev);
+  saveDB();
+  return ev;
+}
+
+// ── PAGE ROUTING ───────────────────────────────────
+function showPage(name) {
+  document.getElementById('page-home').style.display = 'none';
+  document.getElementById('page-monitor').classList.remove('active');
+  document.getElementById('page-reports').classList.remove('active');
+
+  if (name === 'home') {
+    document.getElementById('page-home').style.display = 'flex';
+  } else if (name === 'monitor') {
+    document.getElementById('page-monitor').classList.add('active');
+    startSessionTimer();
+  } else if (name === 'reports') {
+    document.getElementById('page-reports').classList.add('active');
+    renderReports();
+  }
+}
+
+// ── SESSION TIMER ──────────────────────────────────
+function startSessionTimer() {
+  if (sessionTimerInterval) return;
+  sessionTimerInterval = setInterval(() => {
+    const elapsed = Math.floor((Date.now() - sessionStart) / 1000);
+    const m = String(Math.floor(elapsed / 60)).padStart(2, '0');
+    const s = String(elapsed % 60).padStart(2, '0');
+    document.getElementById('stat-time').textContent = `${m}:${s}`;
+  }, 1000);
+}
+
+// ── BLUETOOTH ──────────────────────────────────────
+async function toggleBluetooth() {
+  if (isConnected) {
+    disconnectBluetooth();
+    return;
+  }
+  if (!navigator.bluetooth) {
+    document.getElementById('bt-warning').style.display = 'block';
+    addLog('Web Bluetooth not supported in this browser', 'alert');
+    return;
+  }
+  try {
+    addLog('Scanning for DrowsinessDetector...', '');
+    bluetoothDevice = await navigator.bluetooth.requestDevice({
+      filters: [{ name: 'DrowsinessDetector' }],
+      optionalServices: ['0000ffe0-0000-1000-8000-00805f9b34fb']
+    });
+    bluetoothDevice.addEventListener('gattserverdisconnected', onDisconnected);
+    const server = await bluetoothDevice.gatt.connect();
+    const service = await server.getPrimaryService('0000ffe0-0000-1000-8000-00805f9b34fb');
+    btCharacteristic = await service.getCharacteristic('0000ffe1-0000-1000-8000-00805f9b34fb');
+    await btCharacteristic.startNotifications();
+    btCharacteristic.addEventListener('characteristicvaluechanged', onDataReceived);
+    setConnected(true);
+    addLog('Connected to DrowsinessDetector', 'ok');
+  } catch (err) {
+    addLog('Connection failed: ' + err.message, 'alert');
+  }
+}
+
+function disconnectBluetooth() {
+  if (bluetoothDevice && bluetoothDevice.gatt.connected) {
+    bluetoothDevice.gatt.disconnect();
+  }
+  setConnected(false);
+}
+
+function onDisconnected() {
+  setConnected(false);
+  addLog('Disconnected from device', 'warn');
+}
+
+function setConnected(val) {
+  isConnected = val;
+  const dot = document.getElementById('status-dot');
+  const label = document.getElementById('conn-label');
+  const btn = document.getElementById('btn-connect');
+  const btStatus = document.getElementById('bt-status-text');
+  if (val) {
+    dot.classList.add('connected');
+    label.textContent = 'Connected';
+    btn.textContent = 'Disconnect';
+    btn.classList.add('disconnect');
+    btStatus.textContent = 'Connected — receiving data';
+  } else {
+    dot.classList.remove('connected');
+    label.textContent = 'Not connected';
+    btn.textContent = 'Connect';
+    btn.classList.remove('disconnect');
+    btStatus.textContent = 'Not connected';
+    btCharacteristic = null;
+  }
+}
+
+// ── SEND COMMAND TO ESP32 ──────────────────────────
+async function sendCommand(cmd) {
+  if (!btCharacteristic) return;
+  try {
+    const encoder = new TextEncoder();
+    await btCharacteristic.writeValue(encoder.encode(cmd + '\n'));
+  } catch (e) { console.warn('Send failed:', e); }
+}
+
+// ── PARSE INCOMING DATA ────────────────────────────
+function onDataReceived(event) {
+  const decoder = new TextDecoder();
+  const raw = decoder.decode(event.target.value).trim();
+  processMessage(raw);
+}
+
+// For demo/testing without real hardware
+function processMessage(raw) {
+  addLog(raw, '');
+
+  if (raw.startsWith('BLINK:')) {
+    const parts = parseKV(raw);
+    document.getElementById('stat-total').textContent = parts.TOTAL || '0';
+    setEyeState('open');
+  }
+
+  if (raw.startsWith('BLINKRATE:')) {
+    const parts = parseKV(raw);
+    document.getElementById('stat-bpm').textContent = parts.BLINKRATE || '—';
+  }
+
+  if (raw === 'ALERT:LEVEL1') {
+    setEyeState('closed');
+    setAlertLevel(1);
+    addLog('⚠ Level 1 alert — vibrating', 'warn');
+  }
+
+  if (raw === 'ALERT:LEVEL2') {
+    setEyeState('danger');
+    setAlertLevel(2);
+    triggerAlarm();
+    addLog('🚨 Level 2 — MICROSLEEP DETECTED', 'alert');
+  }
+
+  if (raw.startsWith('MICROSLEEP:')) {
+    const parts = parseKV(raw);
+    const dur = parseInt(parts.MICROSLEEP || 0);
+    const level = isAlarming ? 2 : 1;
+    addEvent('microsleep', dur, level);
+    const cur = parseInt(document.getElementById('stat-ms').textContent) || 0;
+    document.getElementById('stat-ms').textContent = cur + 1;
+    setEyeState('open');
+    setAlertLevel(0);
+  }
+
+  if (raw === 'STATUS:DISMISSED') {
+    addLog('Alarm dismissed', 'ok');
+  }
+}
+
+function parseKV(str) {
+  const obj = {};
+  str.split(',').forEach(pair => {
+    const [k, v] = pair.split(':');
+    if (k && v !== undefined) obj[k.trim()] = v.trim();
+  });
+  return obj;
+}
+
+// ── EYE STATE UI ───────────────────────────────────
+function setEyeState(state) {
+  const card = document.getElementById('eye-card');
+  const icon = document.getElementById('eye-icon');
+  const text = document.getElementById('eye-status-text');
+  card.className = 'eye-card ' + state;
+
+  if (state === 'open') {
+    icon.textContent = '👁';
+    text.textContent = 'Eyes open';
+    text.style.color = 'var(--success)';
+    clearEyeTimer();
+  } else if (state === 'closed') {
+    icon.textContent = '😑';
+    text.textContent = 'Eyes closed';
+    text.style.color = 'var(--warning)';
+    startEyeTimer();
+  } else if (state === 'danger') {
+    icon.textContent = '😴';
+    text.textContent = 'MICROSLEEP';
+    text.style.color = 'var(--danger)';
+  }
+}
+
+function startEyeTimer() {
+  eyeClosedStart = Date.now();
+  clearInterval(eyeTimerInterval);
+  eyeTimerInterval = setInterval(() => {
+    const sec = ((Date.now() - eyeClosedStart) / 1000).toFixed(1);
+    document.getElementById('eye-timer').textContent = `Closed for ${sec}s`;
+  }, 100);
+}
+
+function clearEyeTimer() {
+  clearInterval(eyeTimerInterval);
+  document.getElementById('eye-timer').textContent = '—';
+  eyeClosedStart = null;
+}
+
+// ── ALERT LEVEL UI ─────────────────────────────────
+function setAlertLevel(level) {
+  const steps = [0, 1, 2].map(i => document.getElementById('ls' + i));
+  const levelText = document.getElementById('level-text');
+  steps.forEach(s => s.className = 'level-step');
+
+  if (level === 0) {
+    levelText.textContent = 'Normal';
+    levelText.style.color = 'var(--muted)';
+  } else if (level === 1) {
+    steps[0].classList.add('l1');
+    steps[1].classList.add('l1');
+    levelText.textContent = 'Level 1 — Vibrating';
+    levelText.style.color = 'var(--warning)';
+  } else if (level === 2) {
+    steps.forEach(s => s.classList.add('l2'));
+    levelText.textContent = 'Level 2 — ALARM';
+    levelText.style.color = 'var(--danger)';
+  }
+}
+
+// ── ALARM ──────────────────────────────────────────
+function triggerAlarm() {
+  isAlarming = true;
+  document.getElementById('alarm-panel').classList.add('active');
+  document.getElementById('status-dot').classList.add('alarming');
+  startAlarmSound();
+}
+
+function dismissAlarm() {
+  isAlarming = false;
+  document.getElementById('alarm-panel').classList.remove('active');
+  document.getElementById('status-dot').classList.remove('alarming');
+  stopAlarmSound();
+  setAlertLevel(0);
+  setEyeState('open');
+  sendCommand('DISMISS');
+  addLog('Alarm dismissed by user', 'ok');
+}
+
+function startAlarmSound() {
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function beep() {
+      if (!isAlarming) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+      osc.frequency.setValueAtTime(660, audioCtx.currentTime + 0.2);
+      gain.gain.setValueAtTime(0.4, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.4);
+      osc.start(audioCtx.currentTime);
+      osc.stop(audioCtx.currentTime + 0.4);
+      if (isAlarming) setTimeout(beep, 600);
+    }
+    beep();
+  } catch (e) { console.warn('Audio failed:', e); }
+}
+
+function stopAlarmSound() {
+  if (audioCtx) { audioCtx.close(); audioCtx = null; }
+}
+
+// ── LOG ────────────────────────────────────────────
+function addLog(msg, type) {
+  const box = document.getElementById('log-box');
+  const t = new Date().toLocaleTimeString();
+  const entry = document.createElement('div');
+  entry.className = 'log-entry ' + (type || '');
+  entry.textContent = `[${t}] ${msg}`;
+  box.prepend(entry);
+  if (box.children.length > 50) box.removeChild(box.lastChild);
+}
+
+// ── REPORTS ───────────────────────────────────────
+function renderReports() {
+  const events = db.events;
+  const timeline = document.getElementById('timeline');
+
+  document.getElementById('r-total-ms').textContent = events.length;
+
+  if (events.length === 0) {
+    document.getElementById('r-avg-dur').textContent = '—';
+    document.getElementById('r-total-sleep').textContent = '0s';
+    timeline.innerHTML = `<div class="empty-state"><div class="empty-icon">😴</div>No microleeps recorded yet.<br>Stay alert out there.</div>`;
+    return;
+  }
+
+  const totalMs = events.reduce((a, e) => a + e.durationMs, 0);
+  const avgMs = Math.round(totalMs / events.length);
+  document.getElementById('r-avg-dur').textContent = (avgMs / 1000).toFixed(1) + 's';
+  document.getElementById('r-total-sleep').textContent = (totalMs / 1000).toFixed(0) + 's';
+
+  timeline.innerHTML = events.map(ev => {
+    const date = new Date(ev.time);
+    const timeStr = date.toLocaleDateString() + ' ' + date.toLocaleTimeString();
+    const dur = (ev.durationMs / 1000).toFixed(1);
+    const lvl = ev.level === 2 ? 'l2' : 'l1';
+    const badge = ev.level === 2 ? 'Level 2 — Alarm triggered' : 'Level 1 — Vibration';
+    return `
+      <div class="timeline-item">
+        <div class="tl-dot ${lvl}"></div>
+        <div class="tl-content">
+          <div class="tl-title">Microsleep — ${dur}s</div>
+          <div class="tl-meta">${timeStr}</div>
+        </div>
+        <div class="tl-badge ${lvl}">${badge}</div>
+      </div>`;
+  }).join('');
+}
+
+function clearReports() {
+  if (confirm('Clear all report data?')) {
+    db = { events: [] };
+    saveDB();
+    renderReports();
+    document.getElementById('stat-ms').textContent = '0';
+  }
+}
+
+// ── DEMO MODE (test without hardware) ─────────────
+// Open console and type: demo() to simulate a microsleep
+window.demo = function() {
+  addLog('DEMO: Simulating eye close...', 'warn');
+  setEyeState('closed');
+  setTimeout(() => { processMessage('ALERT:LEVEL1'); }, 2000);
+  setTimeout(() => { processMessage('ALERT:LEVEL2'); }, 5000);
+  setTimeout(() => { processMessage('MICROSLEEP:6200,TIMESTAMP:12345'); }, 8000);
+};
+
+// Init
+showPage('home');
+</script>
+</body>
+</html>
