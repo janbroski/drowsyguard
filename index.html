@@ -446,7 +446,7 @@ async function toggleBluetooth() {
     addLog('Scanning for DrowsinessDetector...', '');
     bluetoothDevice = await navigator.bluetooth.requestDevice({
       filters: [{ name: 'DrowsinessDetector' }],
-      optionalServices: ['0000ffe0-0000-1000-8000-00805f9b34fb']
+      optionalServices: ['4fafc201-1fb5-459e-8fcc-c5c9c331914b']
     });
     bluetoothDevice.addEventListener('gattserverdisconnected', onDisconnected);
     const server = await bluetoothDevice.gatt.connect();
